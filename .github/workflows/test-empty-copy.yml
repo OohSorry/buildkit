@@ -1,0 +1,40 @@
+name: Test EmptyCopySource
+on:
+  push:
+    branches: [maintenance/test-empty-copy-42d0472]
+    paths: [.github/workflows/test-empty-copy.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 42d0472e7141d9c7697c3048b9af3b2431e9807e
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Check revision and Go version
+        run: |
+          test "$(git rev-parse HEAD)" = "42d0472e7141d9c7697c3048b9af3b2431e9807e"
+          go version
+      - name: EmptyCopySource regression tests
+        run: go test -mod=vendor -count=1 -v -run '^TestEmptyCopySource$' ./frontend/dockerfile/dockerfile2llb
+      - name: Dockerfile package tests
+        if: success() || failure()
+        run: go test -mod=vendor -count=1 ./frontend/dockerfile/{instructions,linter,dockerfile2llb,parser,shell}
+      - name: Check Go formatting
+        if: success() || failure()
+        run: |
+          gofmt -s -w frontend/dockerfile/{instructions/{commands,parse},linter/ruleset,dockerfile2llb/{convert,convert_test}}.go
+          git diff --exit-code -- frontend/dockerfile
+      - name: Generate lint documentation
+        if: success() || failure()
+        working-directory: frontend/dockerfile/linter
+        run: |
+          go run -mod=vendor generate.go "$RUNNER_TEMP/checks"
+          grep -R -l 'title: EmptyCopySource' "$RUNNER_TEMP/checks"
