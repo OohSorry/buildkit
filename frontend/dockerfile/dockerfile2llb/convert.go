@@ -1053,6 +1053,13 @@ func (e *envsFromState) Keys() []string {
 func dispatch(d *dispatchState, cmd command, opt dispatchOpt) error {
 	opt.lint = opt.lint.WithMergedConfigFromComments(cmd.Comments())
 
+	// Expand replaces source paths in place. Keep the original shell words
+	// to distinguish an empty expansion from an explicitly quoted source.
+	var copySources []string
+	if c, ok := cmd.Command.(*instructions.CopyCommand); ok && !c.JSON {
+		copySources = slices.Clone(c.SourcePaths)
+	}
+
 	d.cmdIsOnBuild = cmd.isOnBuild
 	var err error
 	// ARG command value could be ignored, so defer handling the expansion error
@@ -1138,6 +1145,13 @@ func dispatch(d *dispatchState, cmd command, opt dispatchOpt) error {
 	case *instructions.ArgCommand:
 		err = dispatchArg(d, c, &opt)
 	case *instructions.CopyCommand:
+		for i, src := range copySources {
+			if c.SourcePaths[i] == "" && strings.Contains(src, "$") && !strings.ContainsAny(src, "\"'") {
+				msg := linter.RuleEmptyCopySource.Format()
+				opt.lint.Run(&linter.RuleEmptyCopySource, c.Location(), msg)
+				break
+			}
+		}
 		l := opt.buildContext
 		var ignoreMatcher *patternmatcher.PatternMatcher
 		if len(cmd.sources) != 0 {
