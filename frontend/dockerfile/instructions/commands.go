@@ -294,6 +294,7 @@ func (c *AddCommand) Expand(expander SingleWordExpander) error {
 type CopyCommand struct {
 	withNameAndCode
 	SourcesAndDest
+	JSON            bool
 	From            string
 	Chown           string
 	Chmod           string
