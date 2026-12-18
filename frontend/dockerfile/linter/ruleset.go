@@ -156,6 +156,14 @@ var (
 			return fmt.Sprintf("FROM --platform flag should not use constant value %q", platform)
 		},
 	}
+	RuleEmptyCopySource = LinterRule[func() string]{
+		Name:        "EmptyCopySource",
+		Description: "An unquoted COPY source should not expand to an empty string",
+		URL:         "https://docs.docker.com/go/dockerfile/rule/empty-copy-source/",
+		Format: func() string {
+			return "An unquoted COPY source expanded to an empty string and will copy the source root"
+		},
+	}
 	RuleCopyIgnoredFile = LinterRule[func(string, string) string]{
 		Name:        "CopyIgnoredFile",
 		Description: "Attempting to Copy file that is excluded by .dockerignore",
