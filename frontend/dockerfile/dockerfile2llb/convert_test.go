@@ -570,3 +570,41 @@ func TestCopyLinkChownByName(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyCopySource(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		copy string
+		want int
+	}{
+		{"empty arg", `COPY ${FILE} /out`, 1},
+		{"unset variable", `COPY $UNSET /out`, 1},
+		{"multiple sources", `COPY file $FILE $FILE /out/`, 1},
+		{"quoted", `COPY "$FILE" /out`, 0},
+		{"literal empty", `COPY "" /out`, 0},
+		{"json", `COPY ["$FILE", "/out"]`, 0},
+		{"json empty", `COPY ["", "/out"]`, 0},
+		{"explicit root", `COPY . /out`, 0},
+		{"fallback", `COPY ${FILE:-file} /out`, 0},
+		{"partial path", `COPY dir/$FILE /out`, 0},
+		{"empty flag", `COPY --chown=$FILE file /out`, 0},
+		{"add", `ADD $FILE /out`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			df := "FROM scratch\nARG FILE=\n" + tc.copy + "\n"
+			var count int
+			_, err := Dockerfile2LLB(appcontext.Context(), []byte(df), ConvertOpt{
+				Warn: func(name, _, _, msg string, location []parser.Range) {
+					if name == "EmptyCopySource" {
+						count++
+						assert.Equal(t, linter.RuleEmptyCopySource.Format(), msg)
+						require.NotEmpty(t, location)
+						assert.Equal(t, 3, location[0].Start.Line)
+					}
+				},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, count)
+		})
+	}
+}
