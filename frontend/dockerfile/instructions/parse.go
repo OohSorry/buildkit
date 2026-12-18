@@ -457,6 +457,7 @@ func parseCopy(req parseRequest) (*CopyCommand, error) {
 
 	return &CopyCommand{
 		withNameAndCode: newWithNameAndCode(req),
+		JSON:            req.attributes["json"],
 		SourcesAndDest:  *sourcesAndDest,
 		From:            flFrom.Value,
 		Chown:           flChown.Value,
